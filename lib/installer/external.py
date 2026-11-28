@@ -26,7 +26,11 @@ def plan_steps(manifest, flags, python_argv, skill_dirs):
         elif t["kind"] == "pip":
             name = f"pip:{t['package']}"
             argv = (*python_argv, "-m", "pip", "install", "--user", t["package"])
-            steps.append(Step(name, argv, note=t.get("note", "")))
+            # PEP 668 (Ubuntu 24.04, Debian 12): sistem Python'u --user kurulumu da reddeder.
+            # Bayrak yalnız o hata görülünce eklenir; eski pip bu bayrağı tanımaz.
+            retry = (*python_argv, "-m", "pip", "install", "--user", "--break-system-packages", t["package"])
+            steps.append(Step(name, argv, note=t.get("note", ""),
+                              retry_marker="externally-managed-environment", retry_argv=retry))
             if t.get("then"):
                 steps.append(Step(f"pip-then:{t['package']}", tuple(shlex.split(t["then"])), after=name))
     for m in manifest.get("marketplaces", []):
@@ -67,7 +71,12 @@ def run_steps(steps, deps):
             )
         else:
             code, output = deps.runner(list(step.argv))
-            result = StepResult(step.name, code == 0, _tail(output) if code == 0 else f"çıkış kodu {code}: {_tail(output)}")
+            if code != 0 and step.retry_marker and step.retry_marker in (output or ""):
+                code, output = deps.runner(list(step.retry_argv))
+            detail = _tail(output) if code == 0 else f"çıkış kodu {code}: {_tail(output)}"
+            if code != 0 and "No module named pip" in (output or ""):
+                detail += " (pip kurulu değil; Linux: sudo apt install python3-pip)"
+            result = StepResult(step.name, code == 0, detail)
         done[step.name] = result.ok
         results.append(result)
     return results

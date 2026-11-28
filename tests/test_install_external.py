@@ -59,6 +59,36 @@ class ExternalStepsTest(HomeCase):
         steps = {s["name"]: s for s in self.state()["steps"]}
         self.assertTrue(steps["pip-then:graphifyy"]["skipped"])
 
+    def test_pip_retries_with_break_system_packages_on_pep668(self):
+        # Ubuntu 24.04 / Debian 12: sistem Python'u --user kurulumu da reddeder
+        class Pep668Runner(FakeRunner):
+            def __call__(self, argv, cwd=None):
+                self.calls.append(list(argv))
+                if "pip" in argv and "--break-system-packages" not in argv:
+                    return 1, "error: externally-managed-environment"
+                return 0, "done"
+
+        code, out, runner = self.go(runner=Pep668Runner())
+        self.assertEqual(code, 0, out)
+        self.assertIn(["python3", "-m", "pip", "install", "--user", "--break-system-packages", "graphifyy"], runner.calls)
+        self.assertIn(["graphify", "install"], runner.calls)
+
+    def test_pip_failure_other_than_pep668_is_not_retried(self):
+        _, _, runner = self.go(runner=FakeRunner(fail=["pip install"]))
+        self.assertFalse(any("--break-system-packages" in c for c in runner.calls))
+
+    def test_missing_pip_module_gives_install_hint(self):
+        class NoPipRunner(FakeRunner):
+            def __call__(self, argv, cwd=None):
+                self.calls.append(list(argv))
+                if "pip" in argv:
+                    return 1, "/usr/bin/python3: No module named pip"
+                return 0, "done"
+
+        self.go(runner=NoPipRunner())
+        steps = {s["name"]: s for s in self.state()["steps"]}
+        self.assertIn("python3-pip", steps["pip:graphifyy"]["detail"])
+
     def test_claude_missing_skips_plugin_steps_with_instruction(self):
         code, out, runner = self.go(which=lambda name: None if name == "claude" else f"/bin/{name}")
         self.assertEqual(code, 0)

@@ -11,7 +11,7 @@ Run each command. If one fails, tell the user what is missing and offer the inst
 | Tool | Check | Required | Install hint |
 |------|-------|----------|--------------|
 | git | `git --version` | yes | Windows `winget install Git.Git`; macOS `xcode-select --install`; Linux `sudo apt install git` |
-| Python 3.10+ | Windows `py -3 --version`; macOS/Linux `python3 --version` | yes | Windows `winget install Python.Python.3.12`; macOS `brew install python`; Linux `sudo apt install python3` |
+| Python 3.10+ (with pip) | Windows `py -3 --version`; macOS/Linux `python3 --version` and `python3 -m pip --version` | yes | Windows `winget install Python.Python.3.12`; macOS `brew install python`; Linux `sudo apt install python3 python3-pip` |
 | Node + npm | `node --version` and `npm --version` | yes (external skills, tools) | Windows `winget install OpenJS.NodeJS.LTS`; macOS `brew install node`; Linux use the distro package or nvm |
 | Claude Code CLI | `claude --version` | yes (plugins) | `npm install -g @anthropic-ai/claude-code` or the official installer |
 | GitHub CLI | `gh --version` | optional | Windows `winget install GitHub.cli`; macOS `brew install gh`; Linux `sudo apt install gh` |

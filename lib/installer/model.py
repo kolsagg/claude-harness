@@ -30,6 +30,9 @@ class Step:
     needs_cli: Optional[str] = None  # ör. "claude": PATH'te yoksa adım atlanır
     after: Optional[str] = None  # bu adım başarısızsa bu da atlanır
     note: str = ""
+    # çıktıda retry_marker görülürse bir kez retry_argv ile yeniden denenir
+    retry_marker: Optional[str] = None
+    retry_argv: Optional[tuple] = None
 
 
 def default_runner(argv, cwd=None):
