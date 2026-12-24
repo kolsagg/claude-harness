@@ -6,8 +6,10 @@ import io
 import json
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import doktor
 import doktor_hook
@@ -86,11 +88,11 @@ class CacheTest(unittest.TestCase):
         self.assertFalse(any("iskelet" in line for line in cache["reds"]))
 
     def test_red_first_run_is_retried_once(self) -> None:
-        calls: list[int] = []
+        calls: list[frozenset[str] | None] = []
         results = [(1, "  KIRMIZI slow -> thing" + NL + "          neden:   timeout after 30s" + NL), (0, "ozet: 1 yesil" + NL)]
 
-        def runner(root: Path) -> tuple[int, str]:
-            calls.append(1)
+        def runner(root: Path, only: frozenset[str] | None = None) -> tuple[int, str]:
+            calls.append(only)
             return results[len(calls) - 1]
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -101,6 +103,20 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         self.assertEqual(cache["exit"], 0)
         self.assertEqual(cache["reds"], [])
+
+    def test_only_red_checks_are_rerun(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root, state = Path(tmp) / "p", Path(tmp) / "s"
+            root.mkdir()
+            (root / doktor.REGISTRY_NAME).write_text(
+                "- good -> x\n  kontrol: echo . >> good.log\n"
+                "- bad -> x\n  kontrol: echo . >> bad.log; false\n", encoding="utf-8")
+            doktor_hook.refresh(root, state)
+            runs = {n: len((root / f"{n}.log").read_text().split()) for n in ("good", "bad")}
+            cache = doktor_hook.read_cache(doktor_hook.cache_path(state, root))
+        self.assertEqual(runs, {"good": 1, "bad": 2})
+        self.assertEqual(cache["exit"], 1)
+        self.assertEqual(cache["reds"], ["KIRMIZI bad -> x", "neden:   exit 1"])
 
     def test_green_first_run_is_not_retried(self) -> None:
         calls: list[int] = []
@@ -198,6 +214,31 @@ class MainTest(unittest.TestCase):
             out = io.StringIO()
             doktor_hook.hook(io.StringIO("not json"), out, home=Path(tmp), state=Path(tmp) / "s", spawn=lambda r: None)
         self.assertEqual(json.loads(out.getvalue()), {})
+
+
+class RunningMarkerTest(unittest.TestCase):
+    def spawn_twice(self, age_seconds: float) -> int:
+        """Aradan age_seconds geçmiş gibi ikinci kez başlatır; toplam başlatma sayısını döndürür."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root, state = Path(tmp) / "p", Path(tmp) / "s"
+            root.mkdir()
+            text = "".join(f"- c{i} -> x\n  kontrol: true\n" for i in range(89))
+            (root / doktor.REGISTRY_NAME).write_text(text, encoding="utf-8")
+            start = time.time()
+            with mock.patch.object(doktor_hook.subprocess, "Popen") as popen:
+                doktor_hook.spawn_refresh(root, state)
+                marker = doktor_hook.cache_path(state, root).with_suffix(".running")
+                os.utime(marker, (start, start))
+                with mock.patch.object(doktor_hook.time, "time", return_value=start + age_seconds):
+                    doktor_hook.spawn_refresh(root, state)
+        return popen.call_count
+
+    def test_long_run_still_blocks_a_second_one(self) -> None:
+        # 89 kontrol sırayla iki tur, her biri süre sınırında
+        self.assertEqual(self.spawn_twice(2 * 89 * doktor.CHECK_TIMEOUT_SECONDS), 1)
+
+    def test_dead_marker_eventually_expires(self) -> None:
+        self.assertEqual(self.spawn_twice(24 * 60 * 60), 2)
 
 
 class TrustTest(unittest.TestCase):

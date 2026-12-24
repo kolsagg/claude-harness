@@ -30,6 +30,7 @@ import contextlib
 import hashlib
 import io
 import json
+import math
 import os
 import subprocess
 import sys
@@ -123,44 +124,59 @@ def red_lines(report_text: str) -> list[str]:
     return lines
 
 
-def run_doctor(root: Path) -> tuple[int, str]:
+def run_doctor(root: Path, only: frozenset[str] | None = None) -> tuple[int, str]:
     buffer = io.StringIO()
     buffer.reconfigure = lambda **_: None  # doktor.main reconfigures stdout
     with contextlib.redirect_stdout(buffer):
-        code = doktor.main(["doktor.py", str(root)])
+        code = doktor.main(["doktor.py", str(root)], only=only)
     return code, buffer.getvalue()
 
 
-def refresh(root: Path, state: Path, runner: Callable[[Path], tuple[int, str]] = run_doctor) -> None:
+def refresh(root: Path, state: Path, runner: Callable[..., tuple[int, str]] = run_doctor) -> None:
     """Full doctor run; stores exit code and red rows. Runs detached from the hook.
 
-    A red first run is repeated once: cold tool caches (npx, vitest) can push a healthy
-    check past its timeout, and a false red teaches the reader to ignore the doctor.
+    The red checks of the first run are repeated once: cold tool caches (npx, vitest) can
+    push a healthy check past its timeout, and a false red teaches the reader to ignore the
+    doctor.
     """
     code, text = runner(root)
     if code == 1:
-        code, text = runner(root)
+        titles = frozenset(line.removeprefix("KIRMIZI ") for line in red_lines(text) if line.startswith("KIRMIZI "))
+        if titles:
+            code, text = runner(root, only=titles)
     reds = red_lines(text)
     if code == 2:
         reds = [line.strip() for line in text.splitlines() if line.strip()][:3]
     _atomic_write(cache_path(state, root), {"root": str(root), "at": time.time(), "exit": code, "reds": reds})
 
 
-def refresh_if_trusted(root: Path, state: Path, runner: Callable[[Path], tuple[int, str]] = run_doctor) -> None:
+def refresh_if_trusted(root: Path, state: Path, runner: Callable[..., tuple[int, str]] = run_doctor) -> None:
     """Second gate for the detached `--refresh` entry point: never run commands of an untrusted root."""
     if doktor.is_trusted(root, state):
         refresh(root, state, runner=runner)
 
 
+def worst_run_seconds(root: Path) -> int:
+    """Upper bound of one refresh: two passes, every check timing out (parallel pass + lone retry)."""
+    registry = root / doktor.REGISTRY_NAME
+    loaded = doktor.load_registry(registry) if registry.is_file() else ()
+    count = 0 if isinstance(loaded, str) else sum(not doktor.is_manual(d) for d in loaded)
+    slots = count + math.ceil(count / doktor.worker_count())
+    return 2 * slots * (doktor.CHECK_TIMEOUT_SECONDS + doktor.KILL_DRAIN_SECONDS)
+
+
 def spawn_refresh(root: Path, state: Path) -> None:
     marker = cache_path(state, root).with_suffix(".running")
+    now = time.time()
     try:
-        if time.time() - marker.stat().st_mtime < RUNNING_STALE_SECONDS:
+        # İşaretin içinde son geçerlilik anı yazar; mtime koşulu eski biçimdeki işaretler içindir.
+        if now - marker.stat().st_mtime < RUNNING_STALE_SECONDS or now < float(marker.read_text(encoding="utf-8")):
             return
-    except OSError:
+    except (OSError, ValueError):
         pass
     marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(str(time.time()), encoding="utf-8")
+    # Süre en kötü koşumdan uzun olmalı, yoksa ilk koşum sürerken ikincisi başlar.
+    marker.write_text(str(now + RUNNING_STALE_SECONDS + worst_run_seconds(root)), encoding="utf-8")
     command = [sys.executable, "-B", str(Path(__file__).resolve()), REFRESH_FLAG, str(root)]
     options = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
     if os.name != "nt":
