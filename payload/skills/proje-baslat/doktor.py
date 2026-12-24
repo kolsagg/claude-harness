@@ -24,6 +24,9 @@ skeleton file/folder present, and CLAUDE.md pointing at the newer ones. Red mean
 was bootstrapped with an older template; the repair is the skill's retrofit mode. When the
 skill's templates change, update SKELETON_FILES / SKELETON_DIRS / CLAUDE_POINTERS here too.
 
+Checks run in parallel (DEFAULT_WORKERS, override with DOKTOR_WORKERS; 1 = sequential).
+A check that times out in the parallel pass is retried once, alone.
+
 Exit code: 0 all green, 1 any red, 2 registry unreadable / empty or bash missing.
 """
 
@@ -33,12 +36,15 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
 REGISTRY_NAME = "BAGIMLILIKLAR.md"
 CHECK_TIMEOUT_SECONDS = 30
 KILL_DRAIN_SECONDS = 5
+DEFAULT_WORKERS = 8
+WORKERS_ENV = "DOKTOR_WORKERS"
 TITLE_ARROW = " -> "
 FENCES = ("```", "~~~")
 KEYWORDS = {"kontrol:": "check", "bozuksa:": "repair"}
@@ -80,6 +86,7 @@ class Outcome:
     dependency: Dependency
     healthy: bool
     detail: str
+    timed_out: bool = False
 
 
 def parse_registry(text: str) -> tuple[Dependency, ...]:
@@ -153,10 +160,28 @@ def run_check(
             process.communicate(timeout=KILL_DRAIN_SECONDS)
         except subprocess.TimeoutExpired:
             pass
-        return Outcome(dependency, False, f"timeout after {timeout_seconds}s")
+        return Outcome(dependency, False, f"timeout after {timeout_seconds}s", timed_out=True)
     lines = output.strip().splitlines()
     detail = lines[-1] if lines else f"exit {process.returncode}"
     return Outcome(dependency, process.returncode == 0, detail)
+
+
+def worker_count() -> int:
+    try:
+        return max(1, int(os.environ.get(WORKERS_ENV, "")))
+    except ValueError:
+        return DEFAULT_WORKERS
+
+
+def run_checks(dependencies: tuple[Dependency, ...], root: Path, bash: str) -> tuple[Outcome, ...]:
+    """Run the checks; the result order is always the registry order."""
+    workers = worker_count()
+    if workers == 1:
+        return tuple(run_check(d, root, bash) for d in dependencies)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        first = tuple(pool.map(lambda d: run_check(d, root, bash), dependencies))
+    # Süre aşımı yükten kaynaklanmış olabilir: havuz bitince tek başına bir kez daha.
+    return tuple(run_check(o.dependency, root, bash) if o.timed_out else o for o in first)
 
 
 def find_bash() -> str | None:
@@ -292,7 +317,8 @@ def untrust(root: Path, state: Path) -> str:
     return f"doktor: {root} guvenli listeden cikarildi ({target})."
 
 
-def main(argv: list[str], state: Path | None = None) -> int:
+def main(argv: list[str], state: Path | None = None, only: frozenset[str] | None = None) -> int:
+    """`only` limits the registry checks to these titles (the hook's rerun of red rows)."""
     sys.stdout.reconfigure(encoding="utf-8")
     args = argv[1:]
     for flag, action in ((TRUST_FLAG, trust), (UNTRUST_FLAG, untrust)):
@@ -321,12 +347,12 @@ def main(argv: list[str], state: Path | None = None) -> int:
     if isinstance(loaded, str):
         print(f"doktor: {loaded}")
         return 2
-    runnable = tuple(d for d in loaded if not is_manual(d))
+    runnable = tuple(d for d in loaded if not is_manual(d) and (only is None or d.title in only))
     bash = find_bash() if runnable else ""
     if bash is None:
         print("doktor: bash bulunamadi (Windows'ta Git Bash gerekir).")
         return 2
-    checked = tuple(run_check(d, root, bash) for d in runnable)
+    checked = run_checks(runnable, root, bash)
     outcomes = ((skeleton,) if skeleton else ()) + checked
     manual = tuple(d for d in loaded if is_manual(d))
     return report(registry, outcomes, manual, empty=registry.is_file() and not loaded)

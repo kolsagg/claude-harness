@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import doktor
 
@@ -121,6 +124,52 @@ class ReviewRegressionTest(unittest.TestCase):
         self.assertFalse(outcome.healthy)
         self.assertIn("timeout", outcome.detail)
         self.assertLess(time.monotonic() - started, 10)
+
+
+class ParallelRunTest(unittest.TestCase):
+    def test_slow_checks_run_together_and_keep_registry_order(self) -> None:
+        # ilk kayıt en geç biter: sıra bitiş sırasından gelseydi sona düşerdi
+        names = [f"c{i} -> x" for i in range(8)]
+        text = "".join(f"- {n}\n  kontrol: sleep {3 if i == 0 else 2}\n" for i, n in enumerate(names))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
+            os.environ.pop(doktor.WORKERS_ENV, None)
+            root = Path(tmp)
+            (root / doktor.REGISTRY_NAME).write_text(text, encoding="utf-8")
+            started = time.monotonic()
+            code, out = run_main(root)
+            elapsed = time.monotonic() - started
+        self.assertEqual(code, 0)
+        self.assertLess(elapsed, 6)
+        self.assertEqual([line.split(None, 1)[1] for line in out.splitlines() if "YESIL " in line], names)
+
+    def run_with_fake(self, workers: str) -> list[str]:
+        calls: list[str] = []
+
+        def fake(dependency, root, bash):
+            calls.append(dependency.title)
+            slow = dependency.title.startswith("slow")
+            healthy = dependency.title.startswith("ok") or (slow and calls.count(dependency.title) > 1)
+            return doktor.Outcome(dependency, healthy, "d", timed_out=slow and not healthy)
+
+        text = "".join(f"- {n} -> x\n  kontrol: true\n" for n in ("slow", "bad", "ok"))
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {doktor.WORKERS_ENV: workers}):
+            root = Path(tmp)
+            (root / doktor.REGISTRY_NAME).write_text(text, encoding="utf-8")
+            with mock.patch.object(doktor, "run_check", fake):
+                run_main(root)
+        return calls
+
+    def test_timed_out_check_is_retried_once_and_last(self) -> None:
+        calls = self.run_with_fake("8")
+        self.assertEqual(sorted(calls), ["bad -> x", "ok -> x", "slow -> x", "slow -> x"])
+        self.assertEqual(calls[-1], "slow -> x")
+
+    def test_one_worker_is_sequential_without_retry(self) -> None:
+        self.assertEqual(self.run_with_fake("1"), ["slow -> x", "bad -> x", "ok -> x"])
+
+    def test_real_timeout_is_flagged(self) -> None:
+        dep = doktor.Dependency("slow -> x", "sleep 20", "")
+        self.assertTrue(doktor.run_check(dep, Path.cwd(), doktor.find_bash(), timeout_seconds=1).timed_out)
 
 
 def make_project(root: Path, skip: tuple[str, ...] = (), claude_text: str | None = None) -> None:
