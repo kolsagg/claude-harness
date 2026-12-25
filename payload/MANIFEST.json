@@ -161,23 +161,23 @@
   },
   {
     "path": "skills/proje-baslat/SKILL.md",
-    "sha256": "a053bdc06f1de60f454290585d3d12bbb03811d86459f801e6e7780821395ac1"
+    "sha256": "2ddbc84f56a0490fb0212f169edce678eb156e2fcea42c456f51e0fb327cec49"
   },
   {
     "path": "skills/proje-baslat/doktor.py",
-    "sha256": "c5a2d2ff071a42aecf81cb698d715f0a76a02dc7e713307d8eaba206484c867a"
+    "sha256": "9a0694f7eef5727ad13fefc7aa3ef42581852d360f7674efe8c167da2318cab4"
   },
   {
     "path": "skills/proje-baslat/doktor_hook.py",
-    "sha256": "2687410da1ecf92b39172457be871f96ab745bb2c52d2d279155ce3a81cf2600"
+    "sha256": "0acc323f0b7f3859454b72ecae7a3136c3f1b506cb03e5549397b275fdfb8b8a"
   },
   {
     "path": "skills/proje-baslat/test_doktor.py",
-    "sha256": "5836e0ee8e53228aebfef2968f82f76424dc2a7f072ed8c64430dbf4fe028310"
+    "sha256": "069e0c5c2dd26b06eb0be484578aec776a7a8870bbf08c4e20b55995ff913df0"
   },
   {
     "path": "skills/proje-baslat/test_doktor_hook.py",
-    "sha256": "6ab265dc404c1c5dcbf6f387eda3f656291be6ec151d3f013fbc02b69f194e43"
+    "sha256": "4a5d99e3823d4a3f153e40eee4db14e2f69b063d2f999c4021a0dd00b41912af"
   },
   {
     "path": "skills/sunum-site/SKILL.md",
