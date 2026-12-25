@@ -25,7 +25,7 @@ was bootstrapped with an older template; the repair is the skill's retrofit mode
 skill's templates change, update SKELETON_FILES / SKELETON_DIRS / CLAUDE_POINTERS here too.
 
 Checks run in parallel (DEFAULT_WORKERS, override with DOKTOR_WORKERS; 1 = sequential).
-A check that times out in the parallel pass is retried once, alone.
+If at most MAX_TIMEOUT_RETRIES checks time out in the parallel pass, each is retried once, alone.
 
 Exit code: 0 all green, 1 any red, 2 registry unreadable / empty or bash missing.
 """
@@ -45,6 +45,8 @@ CHECK_TIMEOUT_SECONDS = 30
 KILL_DRAIN_SECONDS = 5
 DEFAULT_WORKERS = 8
 WORKERS_ENV = "DOKTOR_WORKERS"
+# Çok sayıda süre aşımı, makinenin yoğun olduğunu değil kontrollerin yavaş olduğunu gösterir.
+MAX_TIMEOUT_RETRIES = 2
 TITLE_ARROW = " -> "
 FENCES = ("```", "~~~")
 KEYWORDS = {"kontrol:": "check", "bozuksa:": "repair"}
@@ -180,6 +182,8 @@ def run_checks(dependencies: tuple[Dependency, ...], root: Path, bash: str) -> t
         return tuple(run_check(d, root, bash) for d in dependencies)
     with ThreadPoolExecutor(max_workers=workers) as pool:
         first = tuple(pool.map(lambda d: run_check(d, root, bash), dependencies))
+    if sum(o.timed_out for o in first) > MAX_TIMEOUT_RETRIES:
+        return first
     # Süre aşımı yükten kaynaklanmış olabilir: havuz bitince tek başına bir kez daha.
     return tuple(run_check(o.dependency, root, bash) if o.timed_out else o for o in first)
 

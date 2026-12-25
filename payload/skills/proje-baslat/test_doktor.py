@@ -142,16 +142,17 @@ class ParallelRunTest(unittest.TestCase):
         self.assertLess(elapsed, 6)
         self.assertEqual([line.split(None, 1)[1] for line in out.splitlines() if "YESIL " in line], names)
 
-    def run_with_fake(self, workers: str) -> list[str]:
+    def run_with_fake(self, workers: str, slow: int = 1) -> list[str]:
         calls: list[str] = []
 
         def fake(dependency, root, bash):
             calls.append(dependency.title)
-            slow = dependency.title.startswith("slow")
-            healthy = dependency.title.startswith("ok") or (slow and calls.count(dependency.title) > 1)
-            return doktor.Outcome(dependency, healthy, "d", timed_out=slow and not healthy)
+            is_slow = dependency.title.startswith("slow")
+            healthy = dependency.title.startswith("ok") or (is_slow and calls.count(dependency.title) > 1)
+            return doktor.Outcome(dependency, healthy, "d", timed_out=is_slow and not healthy)
 
-        text = "".join(f"- {n} -> x\n  kontrol: true\n" for n in ("slow", "bad", "ok"))
+        names = [f"slow{i}" for i in range(slow)] + ["bad", "ok"]
+        text = "".join(f"- {n} -> x\n  kontrol: true\n" for n in names)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {doktor.WORKERS_ENV: workers}):
             root = Path(tmp)
             (root / doktor.REGISTRY_NAME).write_text(text, encoding="utf-8")
@@ -159,13 +160,16 @@ class ParallelRunTest(unittest.TestCase):
                 run_main(root)
         return calls
 
-    def test_timed_out_check_is_retried_once_and_last(self) -> None:
-        calls = self.run_with_fake("8")
-        self.assertEqual(sorted(calls), ["bad -> x", "ok -> x", "slow -> x", "slow -> x"])
-        self.assertEqual(calls[-1], "slow -> x")
+    def test_two_timeouts_are_retried_once_and_last(self) -> None:
+        calls = self.run_with_fake("8", slow=2)
+        self.assertEqual(len(calls), 6)
+        self.assertEqual(calls[-2:], ["slow0 -> x", "slow1 -> x"])
+
+    def test_three_timeouts_are_not_retried(self) -> None:
+        self.assertEqual(len(self.run_with_fake("8", slow=3)), 5)
 
     def test_one_worker_is_sequential_without_retry(self) -> None:
-        self.assertEqual(self.run_with_fake("1"), ["slow -> x", "bad -> x", "ok -> x"])
+        self.assertEqual(self.run_with_fake("1"), ["slow0 -> x", "bad -> x", "ok -> x"])
 
     def test_real_timeout_is_flagged(self) -> None:
         dep = doktor.Dependency("slow -> x", "sleep 20", "")
