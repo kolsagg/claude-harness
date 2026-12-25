@@ -157,11 +157,11 @@ def refresh_if_trusted(root: Path, state: Path, runner: Callable[..., tuple[int,
 
 
 def worst_run_seconds(root: Path) -> int:
-    """Upper bound of one refresh: two passes, every check timing out (parallel pass + lone retry)."""
+    """Upper bound of one refresh: two passes, each the parallel slots plus the capped lone retries."""
     registry = root / doktor.REGISTRY_NAME
     loaded = doktor.load_registry(registry) if registry.is_file() else ()
     count = 0 if isinstance(loaded, str) else sum(not doktor.is_manual(d) for d in loaded)
-    slots = count + math.ceil(count / doktor.worker_count())
+    slots = math.ceil(count / doktor.worker_count()) + min(count, doktor.MAX_TIMEOUT_RETRIES)
     return 2 * slots * (doktor.CHECK_TIMEOUT_SECONDS + doktor.KILL_DRAIN_SECONDS)
 
 

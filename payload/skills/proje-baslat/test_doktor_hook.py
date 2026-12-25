@@ -219,7 +219,8 @@ class MainTest(unittest.TestCase):
 class RunningMarkerTest(unittest.TestCase):
     def spawn_twice(self, age_seconds: float) -> int:
         """Aradan age_seconds geçmiş gibi ikinci kez başlatır; toplam başlatma sayısını döndürür."""
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ):
+            os.environ.pop(doktor.WORKERS_ENV, None)
             root, state = Path(tmp) / "p", Path(tmp) / "s"
             root.mkdir()
             text = "".join(f"- c{i} -> x\n  kontrol: true\n" for i in range(89))
@@ -234,11 +235,12 @@ class RunningMarkerTest(unittest.TestCase):
         return popen.call_count
 
     def test_long_run_still_blocks_a_second_one(self) -> None:
-        # 89 kontrol sırayla iki tur, her biri süre sınırında
-        self.assertEqual(self.spawn_twice(2 * 89 * doktor.CHECK_TIMEOUT_SECONDS), 1)
+        # iki tur: 89 kontrol 8'li dilimlerde artı tek tek denemeler, her biri süre sınırında
+        slots = 12 + doktor.MAX_TIMEOUT_RETRIES
+        self.assertEqual(self.spawn_twice(2 * slots * doktor.CHECK_TIMEOUT_SECONDS), 1)
 
     def test_dead_marker_eventually_expires(self) -> None:
-        self.assertEqual(self.spawn_twice(24 * 60 * 60), 2)
+        self.assertEqual(self.spawn_twice(60 * 60), 2)
 
 
 class TrustTest(unittest.TestCase):
