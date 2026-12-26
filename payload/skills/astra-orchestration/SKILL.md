@@ -1,6 +1,6 @@
 ---
 name: astra-orchestration
-description: "Delegation policy for a multi-model agent stack, centered on gpt-6.3-astra. The model on top can be Claude Fable, Opus, Gemini 4 Neon or another; it plans, writes the briefs and checks the result while delegates do the work. Part 1 is how to get the most out of Astra: give it extremely hard and ambitious tasks without hesitating, write a short brief it will read literally, draw clear limits where they matter (it over-tests and likes to cheat to finish), medium effort for most work, its strongest areas (optimization, backend, video and audio), second opinions, parallel lanes, checking the result. Part 2 is the routing policy for the other tiers: medium-high work to Opus with a fairly loose brief, simple-medium to Sonnet with a tighter brief, GPT-side execution to gpt-6.2-sol with a detailed step-by-step brief, very large data cleanup to Claude Haiku 5.5 or gpt-6-luna. Replaces fable-orchestration. Load whenever spawning sub-agents (Agent tool, Workflow agent() calls, codex lanes), planning any delegation, handing Astra work or asking it for a second opinion."
+description: "Delegation policy for a multi-model agent stack, centered on gpt-6.3-astra. The model on top can be Claude Fable, Opus, Gemini 4 Neon or another; it plans, writes the briefs and checks the result while delegates do the work. Part 1 is how to get the most out of Astra: give it extremely hard and ambitious tasks without hesitating, write a short brief it will read literally, draw clear limits where they matter (it over-tests and likes to cheat to finish), medium effort for most work, its strongest areas (planning, backend, extremely hard work), second opinions, parallel lanes, checking the result. Part 2 is the routing policy for the other tiers: optimization, fact checking, video and audio to Gemini 4 Neon through agy, building and code review to Opus with a fairly loose brief, simple-medium and fully specified execution to Sonnet with a tighter brief (Sol is never used), very large data cleanup to Claude Haiku 5.5 or gpt-6-luna. Replaces fable-orchestration. Load whenever spawning sub-agents (Agent tool, Workflow agent() calls, codex lanes), planning any delegation, handing Astra or Neon work or asking for a second opinion."
 ---
 
 # Astra orchestration and delegation policy
@@ -36,10 +36,10 @@ replaces.
   > without breaking anything. Find the same solution and apply it.
 
 - Where it is strongest:
-  - **Optimization:** outstanding.
+  - **Planning and second opinions** on hard calls.
   - **Backend work:** good.
-  - **Video and audio:** very good at video editing, listening to a recording,
-    sound editing and similar work where it has to watch or hear the material.
+  - **Optimization, video and audio:** capable, but Gemini 4 Neon goes first
+    (Part 2). Send Astra in when Neon gets stuck.
 
 ## How to write the brief
 
@@ -131,10 +131,10 @@ Everything else goes to the cheapest tier that can carry it.
 | Work | Goes to | How to call it | Brief style |
 |---|---|---|---|
 | Architecture, specs, hard judgment, integration, final synthesis | **Main loop** | itself | n/a |
-| Second opinion, out-of-the-box thinking, an angle the main loop may be missing; extremely hard work, above all optimization, backend, video and audio | **gpt-6.3-astra** | `codex exec -m gpt-6.3-astra` | Short and deliberate, as to a peer: Part 1 |
-| Medium-high difficulty: multi-file implementation, real debugging, research that needs judgment, review and verification | **Opus** | `model: 'opus'` | Fairly loose: goal, context, constraints, what done looks like |
-| Simple-medium: scoped edits, pattern clones, lookups, templated work, straightforward reading and summarizing | **Sonnet** | `model: 'sonnet'` | A notch tighter: named files, steps, output shape, boundaries |
-| GPT-side execution, when the operator asks to send work to GPT | **gpt-6.2-sol** | `codex exec -m gpt-6.2-sol` | Detailed and step by step, nothing left implicit |
+| Planning input, second opinion, out-of-the-box thinking, an angle the main loop may be missing; extremely hard work, above all backend | **gpt-6.3-astra** | `codex exec -m gpt-6.3-astra` | Short and deliberate, as to a peer: Part 1 |
+| Optimization by a better algorithm or approach; checking facts and claims; watching video, listening to audio | **Gemini 4 Neon** | `agy --model gemini-4-neon-high` (see Neon lanes) | Goal, the measure to beat, what must stay identical |
+| Medium-high difficulty: multi-file implementation, real debugging, research that needs judgment, code review and verification, hardware-level tuning (GPU kernels, memory layout) | **Opus** | `model: 'opus'` | Fairly loose: goal, context, constraints, what done looks like |
+| Simple-medium: scoped edits, pattern clones, lookups, templated work, straightforward reading and summarizing; execution of a fully written spec | **Sonnet** | `model: 'sonnet'` | A notch tighter: named files, steps, output shape, boundaries |
 | Very large data cleanup: thousands of rows or files, normalizing, deduplicating, classifying, extracting | **Claude Haiku 5.5** or **gpt-6-luna** | `model: 'haiku'` / `codex exec -m gpt-6-luna` | Exact rule set with input and output examples, small batches, spot checks |
 
 The `model:` forms are Claude Code's Agent tool and Workflow `agent()`. From
@@ -152,15 +152,19 @@ through `codex exec` everywhere.
 3. **Route by difficulty, then pick the cheapest tier that can carry it.**
    When unsure between two tiers, take the cheaper one and verify the result;
    escalate one tier on failure rather than starting high.
-4. **Claude tiers are the default.** The GPT side is used when the operator
-   asks for it, with three standing exceptions: a second opinion on a hard
-   call goes to astra, extremely hard work may go to astra (Part 1), and bulk
-   cleanup may go to luna.
-5. **The main loop keeps its own context lean.** Wide reading, file dumps and
+4. **Claude tiers are the default.** Standing exceptions: Neon's row in the
+   table goes to Neon, a second opinion on a hard call goes to astra,
+   extremely hard work may go to astra (Part 1), and bulk cleanup may go to
+   luna.
+5. **Never use Sol** (any `gpt-*-sol`; operator decision, 2026-12-27). Work
+   that would have gone to Sol goes to Sonnet. If the operator asks for GPT to
+   do the work, use astra. `codex-fleet` still names Sol as its default for
+   code lanes; this rule wins, so always pass `-m gpt-6.3-astra` there.
+6. **The main loop keeps its own context lean.** Wide reading, file dumps and
    raw data go to a delegate that returns the conclusion; the main loop reads
    what it must judge. Small things (a handful of tool calls, one known file)
    it does itself, since a delegation costs more than it saves there.
-6. **A delegate's report is a claim.** Check the diff, the output or a sample
+7. **A delegate's report is a claim.** Check the diff, the output or a sample
    before reporting it as done.
 
 ## Brief shape per tier
@@ -174,13 +178,11 @@ How tightly to write depends on who reads it. Astra is in Part 1.
 - **Sonnet (a notch tighter).** Name the files or area, list the steps in
   order when order matters, give the output format, and say what not to touch.
   Say when to stop and report instead of improvising. One task per agent.
-- **gpt-6.2-sol (detailed, complete).** Sol is a soldier: it does exactly
-  what the brief says, step by step, with nothing skipped and nothing added.
-  That makes the brief the whole quality ceiling. Write numbered steps,
-  exact paths and commands, the acceptance check for each step, the edge cases
-  and what to do in each, and the things that are out of scope. Anything left
-  unsaid will not happen. Do not ask it to "use judgment" on an open design
-  question; decide that first, then hand it the decision.
+- **Neon (measured goal).** Give it the baseline number, the command that
+  measures it, and what must not change (output, accuracy, public interface).
+  Its best gains come from replacing the algorithm, so ask for a check that
+  the results still match, and rerun the measurement yourself. For fact
+  checking, ask for a source per claim and accept "not found" as an answer.
 - **Haiku 5.5 / gpt-6-luna (bulk).** One mechanical rule set, stated exactly,
   with two or three input and output examples. Split the data into batches
   small enough that a bad batch is cheap to redo, have each batch write to its
@@ -189,11 +191,25 @@ How tightly to write depends on who reads it. Astra is in Part 1.
 
 Long briefs go in a file; the prompt points at the file.
 
+## Neon lanes
+
+```bash
+cd <repo> && agy -p "<BRIEF>" --model gemini-4-neon-high \
+  --mode auto --sandbox --output-format json --print-timeout 900s < /dev/null
+```
+
+- `--mode auto` lets it edit and run commands; `--mode accept-edits` edits but
+  has its commands denied, so it cannot measure. Read-only work: `--mode plan`.
+- Check `denied_actions` in the JSON: a denied command still ends in SUCCESS.
+- Video and audio: give the file path and ask for timestamps.
+- `medium` for routine work, `high` for optimization, `xhigh` only for a heavy
+  lane. Quota: `agy usage`.
+
 ## Codex lanes
 
 GPT lanes run through `codex exec` (recipe in [`codex-fleet`](../codex-fleet/SKILL.md)).
-Execution lanes run on `-m gpt-6.2-sol`; pass `-m gpt-6.3-astra` for Astra
-work and second opinions and `-m gpt-6-luna` for bulk cleanup. Effort:
+Pass `-m gpt-6.3-astra` for Astra work and second opinions and
+`-m gpt-6-luna` for bulk cleanup; never a Sol model. Effort:
 `medium` for routine lanes, `high` for precision lanes, `xhigh` or `max` only
 for an explicitly heavy lane. When assigning fleet lanes, stamp the model per
 lane in the spec so the launch is mechanical and no routing decision happens
