@@ -7,7 +7,7 @@ Bir makinedeki Claude Code kurulumunu (global CLAUDE.md, skill'ler, plugin'ler, 
 - Goals and done criteria: GOALS.md
 - Product dump, architecture sketch, open questions: notes.md
 - Never-changing values: CONSTANTS.md (read before assuming any address, port, name, ID)
-- Planned work: GitHub Issues (kolsagg/claude-harness, `gh` CLI) · Unfinished work: BACKLOG.md (mandatory on interruption) · Finished, with evidence: DONE.md
+- Planned work: GitHub Issues (this repo, `gh` CLI) · Unfinished work: BACKLOG.md (mandatory on interruption) · Finished, with evidence: DONE.md
 - Decisions: docs/adr/ (agent writes `proposed`, only the user sets `accepted`)
 - Silent-break dependencies: BAGIMLILIKLAR.md, checked by `python ~/.claude/skills/proje-baslat/doktor.py .` Whenever a change couples two things (same value in two places, a job naming a resource, an env var, an external endpoint, a patch an update will overwrite), add the entry with its check command in that same change, unasked.
 - Our research: reports/ · Others' material: references/

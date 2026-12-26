@@ -1,7 +1,7 @@
 [
   {
     "path": "codex/config.toml",
-    "sha256": "68642060ee37ea56ab2e4551d3b2449cc7af49a0baf2241100b324d3462683e0"
+    "sha256": "a46adfe22377a4030ef7e38820be2e126f5b3f979ca96b1ed5c72402961353f2"
   },
   {
     "path": "global/BAGIMLILIKLAR.md.tmpl",
@@ -9,7 +9,7 @@
   },
   {
     "path": "global/CLAUDE.md.tmpl",
-    "sha256": "a59f5023d1fddfd975c2969189c0219abd5845b07a04bb5b76b995a9e6e19d3b"
+    "sha256": "766aae7a1480aa3dc5df403fdcd08d5f556101c24e5311616f651c4e9298d9f9"
   },
   {
     "path": "global/GLOSSARY.md.tmpl",
@@ -17,15 +17,19 @@
   },
   {
     "path": "settings/base.json",
-    "sha256": "4a662e7919a49973b21c2e9cd69d3b16f51a757366ab96798bd206f5bac74804"
+    "sha256": "166922f08b32778556727c8131ea026d71998fad50f7b5ecc0e3a004bae07819"
   },
   {
     "path": "settings/permissions.json",
     "sha256": "894dd2a7857468a44d02757ee04c11a7102ae0618b13ece1eff0eda9c39ccd3c"
   },
   {
+    "path": "skills/astra-orchestration/SKILL.md",
+    "sha256": "d38b4249d91e7c20bd8aab1e64c73aaa9b71d775163797ddfb5b0d9ba89805e7"
+  },
+  {
     "path": "skills/codex-fleet/SKILL.md",
-    "sha256": "47003ab17906a37c952620c1b8f3e5d21cd68d5168a87c089b3da619c7d831cf"
+    "sha256": "7a5c7a26c0d40b2d972040feca35cac87dc09a33a321708ed30f2e67d3f5bb97"
   },
   {
     "path": "skills/codex-fleet/scripts/Invoke-KeepAwake.ps1",
@@ -34,42 +38,6 @@
   {
     "path": "skills/codex-fleet/scripts/Resize-Image.ps1",
     "sha256": "c44dabbd3ca208d06714cd67e371155bff07edfc3863acbaf048dd4196e1ee0c"
-  },
-  {
-    "path": "skills/derin-analiz/SKILL.md",
-    "sha256": "44ff1dca07c782a9cd09a4992aa1b8ec838d79100fcb799e033a84def2b71cbd"
-  },
-  {
-    "path": "skills/derin-arastirma/SKILL.md",
-    "sha256": "5936f30067d073e469ff8ff1949d774c529a8f09c0601e3b37050bc364f506c4"
-  },
-  {
-    "path": "skills/fable-orchestration/SKILL.md",
-    "sha256": "7f2c66b2a7c58bb7c52d2e83631635aad020d52c66f1f5109cfe0a6f352b9deb"
-  },
-  {
-    "path": "skills/gptpro-handoff/SKILL.md",
-    "sha256": "24d69412b61502f87f8367280111ea5f426616100eabb25f930718d8de9ffa19"
-  },
-  {
-    "path": "skills/gptpro-handoff/references/prompt-style.md",
-    "sha256": "fe9ef9623a6aaa15a8f2fce61bcaac8b13868ae7babd80b0dd26f0ea06a1f83e"
-  },
-  {
-    "path": "skills/gptpro/SKILL.md",
-    "sha256": "a912976a6100ee1d2f313afa3223eb94c0fac93de4f641a00d77e12415611c51"
-  },
-  {
-    "path": "skills/gptpro/bundles.example.conf",
-    "sha256": "dde2150e134b2364268bc2fbae8c28654de347b8d0eae62f160ee8b9323b10c0"
-  },
-  {
-    "path": "skills/gptpro/scripts/export.Tests.ps1",
-    "sha256": "420059f4dfa7433da9d3506f47f70743a254bfe48f26f435fabbbf15353dc6ad"
-  },
-  {
-    "path": "skills/gptpro/scripts/export.ps1",
-    "sha256": "a3cd1b8353072c30d0a17f503f32cddaff9b298d6a75263417b472b641e23f52"
   },
   {
     "path": "skills/motion-film/SKILL.md",
@@ -160,12 +128,28 @@
     "sha256": "dc83f7642b0a1d27794340e45e49edf6567b1ce4ed3145ac2a182e6a6855c114"
   },
   {
+    "path": "skills/proje-baslat/.pytest_cache/.gitignore",
+    "sha256": "3ed731b65d06150c138e2dadb0be0697550888a6b47eb8c45ecc9adba8b8e9bd"
+  },
+  {
+    "path": "skills/proje-baslat/.pytest_cache/CACHEDIR.TAG",
+    "sha256": "37dc88ef9a0abeddbe81053a6dd8fdfb13afb613045ea1eb4a5c815a74a3bde4"
+  },
+  {
+    "path": "skills/proje-baslat/.pytest_cache/README.md",
+    "sha256": "73fd6fccdd802c419a6b2d983d6c3173b7da97558ac4b589edec2dfe443db9ad"
+  },
+  {
+    "path": "skills/proje-baslat/.pytest_cache/v/cache/nodeids",
+    "sha256": "76c7d869c9f1254e377cbd1cbd5e11b8dba5e3a2c3376d9762a69d46bf9f1aa4"
+  },
+  {
     "path": "skills/proje-baslat/SKILL.md",
-    "sha256": "a053bdc06f1de60f454290585d3d12bbb03811d86459f801e6e7780821395ac1"
+    "sha256": "9ffc6533b7f83ef6605e10686ed0aa01a3ad19a234ed7538d6ec0a9393a55eae"
   },
   {
     "path": "skills/proje-baslat/doktor.py",
-    "sha256": "c5a2d2ff071a42aecf81cb698d715f0a76a02dc7e713307d8eaba206484c867a"
+    "sha256": "a2584922b9d978b54df47be5cc212da7136d392f6eb8162add512f439543b6f2"
   },
   {
     "path": "skills/proje-baslat/doktor_hook.py",

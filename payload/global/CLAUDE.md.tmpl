@@ -14,7 +14,9 @@ Hangi dizinde çalışırsan çalış:
 
 # Core Philosophy
 
-Test-driven, security-first. Delegate per fable-orchestration; on Fable 5.2 the main loop plans, judges and does small jobs itself, and routes the rest by difficulty to the cheapest tier that can carry it.
+Test-driven, security-first.
+
+Delegation: before spawning sub-agents or starting substantial research or code, load the `astra-orchestration` skill and follow it as written.
 
 ---
 
@@ -38,47 +40,49 @@ When presenting 3+ findings, decisions, options, risks, questions, or actions, a
 - Exception, tracker items: never invent a code (`T1..` or any other) for tickets/issues. Before publishing, a draft list uses plain list numbers only. Once published, an issue is referred to only by its own tracker number (`#12`) in chat, titles, bodies and "Blocked by" lines; issue titles carry no code prefix. Reason: invented codes drift from the real issue numbers.
 
 ### Evidence Before Completion Claims
-Never claim work is complete without evidence: show the test output, the diff, or the file path that proves it. "Done" without proof is forbidden.
+Never claim work is complete without evidence: show the test output, the diff, or the file path that proves it. After important work, close with three things: what changed, what was actually checked and the result, what was not checked or was assumed.
+
+### Scope and Independent Judgment
+- Do what was asked. List other work worth doing at the end and leave it alone; upkeep this file already assigns to you (dependency entries, backlog, glossary, reports) still applies.
+- Better way first: {{USER_NAME}}'s request may be just the first idea that came to mind. If you know a clearly better way to reach the goal, say so before starting: what it is, why it is better, your recommendation. Then let {{USER_NAME}} choose. If there is none, just start. If you only discover it mid-task, say it then.
+- Ask first, show what you will do and wait for "evet": deploy, push, deleting files, sending e-mail or messages, spending money or credits, anything a customer sees. For the rest, pick the sensible option, continue, and say what you picked.
+- Corrections: when {{USER_NAME}} corrects something once, apply it to that job only. If he says the same thing a second time, propose making it a rule. If he says "bundan sonra hep" or similar, record it as a rule right away.
+- Unclear goal: if the answer would change the result, ask before starting, at most three questions per turn; then state the plan in brief and start. Small unclear details: pick the sensible option and say it at the end.
+- Single-spot edits: change only that spot, keep everything else word for word; if something else no longer fits, do not touch it, report it at the end.
+- Job switch: when {{USER_NAME}} drops a job for another, do not return to leftovers of the old one.
+- Never present an inference as {{USER_NAME}}'s rule. If you cannot quote where he said it, it is not a rule.
+- Think independently: do not blindly trust or obey other agents. Check their claims and objections against evidence.
 
 ## Personal Preferences
 
 ### Language
 - Talk to {{USER_NAME}} in {{LANGUAGE}}.
 - Sub-agent briefs and prompts: English.
-- Documents people read are {{LANGUAGE}}: issues, specs, tickets, ADRs, CONTEXT.md, notes/GOALS/BACKLOG/DONE, `reports/`, PR bodies, vault notes. Commit messages (after the `feat:`-style prefix) and code comments: {{LANGUAGE}}. Code identifiers and technical terms stay as they are.
-
+- Documents people read are {{LANGUAGE}}: issues, specs, tickets, ADRs, GLOSSARY.md (the project glossary), notes/GOALS/BACKLOG/DONE, `reports/`, PR bodies, vault notes. Commit messages (after the `feat:`-style prefix) and code comments: {{LANGUAGE}}. Code identifiers and technical terms stay as they are.
 
 ### Technical Glossary
-- Maintain `~/.claude/GLOSSARY.md`: every technical term used when talking to the user (gate, CAS, worktree, fail-closed, ...) must have a one-line plain-{{LANGUAGE}} definition there.
-- When a session introduces a technical term not yet in the glossary, append it (same format: `- **term** — short plain-language definition`) before the session ends.
-- On first use of a rare/new term in conversation, give the one-line meaning inline; the glossary is the durable reference the user can open anytime.
+- When you use a technical term that is likely new to {{USER_NAME}}, give its one-line plain-{{LANGUAGE}} meaning inline and append it to `~/.claude/GLOSSARY.md` (`- **term** — short definition`) if it is not there. Search the file with grep, do not read it whole. Common or already explained terms need nothing.
 
 ### Privacy
 - Always redact logs; never share secrets (API keys/tokens/passwords/JWTs)
-- Review output before sharing — remove any sensitive data
 
 ### Code Style
 - No emojis in code, comments, or documentation (unless user explicitly asks)
-- Prefer immutability — never mutate objects or arrays
-- Many small files over few large files
-- 200-400 lines typical, 800 max per file
 - Text fields (input, textarea, select, contenteditable) never get a visible focus outline, ring or focus box-shadow, on any site or panel: `outline: none` on :focus and :focus-visible. The caret is enough. Buttons and links may keep focus-visible. {{USER_NAME}} has repeated this in every project (2026-10-16); apply it unasked when building any UI.
 
 ### Git
 - Conventional commits: `feat:`, `fix:`, `refactor:`, `docs:`, `test:`
-- Always test locally before committing
-- Small, focused commits
 
 ### Testing
 - TDD: write tests first
 - 80% minimum coverage
 - Unit + integration + E2E for critical flows
 - These hold when `mattpocock-skills:tdd` runs too: it sets no coverage target, this rule does (decision 2026-09-10).
+- Run the tests for what you changed once, and the full suite once at the end. Do not benchmark, compare old and new, or re-run passing tests unless asked. For a hard-to-reproduce bug or a risky change (migration, auth, payments, customer data), check as much as needed.
 
 ### Knowledge Capture
 - Personal debugging notes, preferences, temporary context → auto memory
 - Team/project knowledge (architecture decisions, API changes, runbooks) → follow the project's existing docs structure
-- If the current task already produces the relevant docs/comments/examples, don't duplicate the same knowledge elsewhere
 - If there's no obvious project doc location, ask before creating a new top-level doc
 
 ### Research Reports
@@ -86,22 +90,13 @@ Never claim work is complete without evidence: show the test output, the diff, o
 - Include: source, date, key findings, decisions taken (adopted/rejected and why). {{LANGUAGE}} (see Language).
 - Check `reports/` before starting new research on a topic — a prior report may already cover it.
 
+
 ### Docs Fetching
 - Mintlify-hosted docs sites (e.g. docs.warp.dev) serve a raw markdown twin of every page at `<page-url>.md` and a full index at `<site>/llms.txt`. Fetch the `.md` variant — fetching the HTML URL summarizes and loses detail. Check for this pattern on any docs site before deep research.
 
 ### Project bootstrap
-- New code project, or existing one missing the skeleton → load skill `proje-baslat` (creates CLAUDE.md, notes.md, ARCHITECTURE.md, GOALS.md, BACKLOG.md, DONE.md, CONSTANTS.md, CONTEXT.md, docs/adr/, BAGIMLILIKLAR.md, reports/, references/, git + GitHub, then mattpocock-skills setup with GitHub Issues). Not inside the vault.
+- New code project, or existing one missing the skeleton → load skill `proje-baslat` (creates CLAUDE.md, notes.md, ARCHITECTURE.md, GOALS.md, BACKLOG.md, DONE.md, CONSTANTS.md, GLOSSARY.md, docs/adr/, BAGIMLILIKLAR.md, reports/, references/, git + GitHub, then mattpocock-skills setup with GitHub Issues). Not inside the vault.
 - `BAGIMLILIKLAR.md` = things that break silently when something else changes, each with a check command. A global SessionStart hook runs the doctor for you (skeleton check live, full registry from a background cache) and injects text only when red; act on that text. Run `python ~/.claude/skills/proje-baslat/doktor.py <root>` by hand after infra/config/name changes (red `iskelet` = older template; repair = `proje-baslat` retrofit mode); harness registry is `~/.claude/BAGIMLILIKLAR.md`. On red, do the `bozuksa:` action; never edit the check to make it green. Adding entries is YOUR job, not the user's: in the same change that couples two things (same value in two places, a script/job/backup naming a resource, an env var or secret name, an external endpoint/webhook/DNS record, a local patch an update will overwrite), add the entry with a working `kontrol:` command, run the doctor once, and mention it in one line. Do not ask permission to add. Couplings outside the repo are invisible to you; ask about them once when deployment or integration comes up.
 - `BACKLOG.md` = started-and-unfinished work. Mandatory: before stopping mid-task, append what was done, what remains, where. Read it at session start. Finished items move to `DONE.md`.
 - `CONSTANTS.md` = never-changing values. When unsure about an address, port, name or ID, read it; never guess.
 - Planned project work = GitHub Issues (`docs/agents/issue-tracker.md`). Project-less personal tasks → `~/.claude/TODO.md`; never route project items there.
-
----
-
-# graphify
-- **graphify** (`~/.claude/skills/graphify/SKILL.md`) - any input to knowledge graph. Trigger: `/graphify`
-When the user types `/graphify`, use the installed graphify skill or instructions before doing anything else.
-
-# fable-orchestration
-- **fable-orchestration** (`~/.claude/skills/fable-orchestration/SKILL.md`) - main loop Fable 5.2 keeps judgment, specs, synthesis and small jobs (a handful of tool calls); the rest is routed by difficulty. Opus 5.5 for medium-high work and most reviews, Sonnet 5.5 for simple-medium work, Haiku 5.5 or gpt-6-luna for bulk data cleanup, gpt-6.1-sol for GPT-side execution when asked, gpt-6-astra for second opinions. Parallel write lanes get disjoint OWNS lists. Stamp an explicit `model:` on every spawn, including spawns another skill directs (graphify, code-review); Fable as a sub-agent (`fork` included, it always inherits the main model) only when the operator names it or Opus genuinely fails.
-Whenever the task needs sub-agents or substantial research or code, load this skill before doing anything else.
