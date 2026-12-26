@@ -11,7 +11,7 @@ Bir makinedeki Claude Code kurulumunu (global CLAUDE.md, skill'ler, plugin'ler, 
 - Decisions: docs/adr/ (agent writes `proposed`, only the user sets `accepted`)
 - Silent-break dependencies: BAGIMLILIKLAR.md, checked by `python ~/.claude/skills/proje-baslat/doktor.py .` Whenever a change couples two things (same value in two places, a job naming a resource, an env var, an external endpoint, a patch an update will overwrite), add the entry with its check command in that same change, unasked.
 - Our research: reports/ · Others' material: references/
-- Roles: on Fable 5.2 the main loop only orchestrates; on any other model work directly and delegate only separable pieces big enough to repay a sub-agent (skill: fable-orchestration)
+- Roles: delegate per the `astra-orchestration` skill
 
 ## Repo-specific rules
 - Public repo. Nothing personal or secret is committed: `export.py` scrub must pass before every push.
